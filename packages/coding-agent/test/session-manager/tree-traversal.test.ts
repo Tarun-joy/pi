@@ -461,6 +461,21 @@ describe("createBranchedSession", () => {
 		expect(entries.map((e) => e.id)).toEqual([id1, id2, id4, id5]);
 	});
 
+	it("preserves user input provenance through compaction and branching", () => {
+		const session = SessionManager.inMemory();
+		const firstUserId = session.appendMessage(userMsg("typed locally"), "interactive");
+		session.appendMessage(assistantMsg("answer"));
+		session.appendCompaction("summary", firstUserId, 100);
+		const automatedUserId = session.appendMessage(userMsg("automated"), "extension");
+
+		session.createBranchedSession(automatedUserId);
+
+		const sources = session
+			.getEntries()
+			.flatMap((entry) => (entry.type === "message" && entry.message.role === "user" ? [entry.inputSource] : []));
+		expect(sources).toEqual(["interactive", "extension"]);
+	});
+
 	it("does not duplicate entries when forking from first user message", () => {
 		const tempDir = join(tmpdir(), `session-fork-dedup-${Date.now()}`);
 		mkdirSync(tempDir, { recursive: true });

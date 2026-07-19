@@ -53,9 +53,9 @@ describe("AgentSession prompt characterization", () => {
 		await harness.session.prompt("sent over RPC", { source: "rpc" });
 		await harness.session.sendUserMessage("sent by extension");
 
-		const sources = harness.sessionManager.getEntries().flatMap((entry) =>
-			entry.type === "message" && entry.message.role === "user" ? [entry.inputSource] : [],
-		);
+		const sources = harness.sessionManager
+			.getEntries()
+			.flatMap((entry) => (entry.type === "message" && entry.message.role === "user" ? [entry.inputSource] : []));
 		expect(sources).toEqual(["interactive", "rpc", "extension"]);
 	});
 
