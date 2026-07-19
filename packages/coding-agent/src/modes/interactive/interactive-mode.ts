@@ -80,7 +80,12 @@ import { defaultModelPerProvider, findExactModelReferenceMatch, resolveModelScop
 import { DefaultPackageManager } from "../../core/package-manager.ts";
 import type { ResourceDiagnostic } from "../../core/resource-loader.ts";
 import { formatMissingSessionCwdPrompt, MissingSessionCwdError } from "../../core/session-cwd.ts";
-import { type SessionEntry, SessionManager, sessionEntryToContextMessages } from "../../core/session-manager.ts";
+import {
+	type SessionEntry,
+	SessionManager,
+	type SessionMessageEntry,
+	sessionEntryToContextMessages,
+} from "../../core/session-manager.ts";
 import { BUILTIN_SLASH_COMMANDS } from "../../core/slash-commands.ts";
 import type { SourceInfo } from "../../core/source-info.ts";
 import { isInstallTelemetryEnabled } from "../../core/telemetry.ts";
@@ -186,6 +191,11 @@ type CompactionQueuedMessage = {
 	text: string;
 	mode: "steer" | "followUp";
 };
+
+const LEGACY_EXTENSION_MESSAGE_PREFIXES = [
+	"[session-bridge inbound]",
+	"[session-bridge interrupt replacement]",
+] as const;
 
 type RenderSessionItem = AgentMessage | Extract<SessionEntry, { type: "custom" }>;
 
@@ -3365,12 +3375,24 @@ export class InteractiveMode {
 		options: { updateFooter?: boolean; populateHistory?: boolean } = {},
 	): void {
 		const items = entries.flatMap((entry): RenderSessionItem[] => {
+			if (options.populateHistory && this.shouldPopulateComposerHistory(entry)) {
+				const text = this.getUserMessageText(entry.message as Message);
+				if (text) this.editor.addToHistory?.(text);
+			}
 			if (entry.type === "custom") {
 				return [entry];
 			}
 			return sessionEntryToContextMessages(entry);
 		});
-		this.renderSessionItems(items, options);
+		this.renderSessionItems(items, { ...options, populateHistory: false });
+	}
+
+	private shouldPopulateComposerHistory(entry: SessionEntry): entry is SessionMessageEntry {
+		if (entry.type !== "message" || entry.message.role !== "user") return false;
+		if (entry.inputSource) return entry.inputSource === "interactive";
+
+		const text = this.getUserMessageText(entry.message);
+		return !LEGACY_EXTENSION_MESSAGE_PREFIXES.some((prefix) => text.startsWith(prefix));
 	}
 
 	/**
