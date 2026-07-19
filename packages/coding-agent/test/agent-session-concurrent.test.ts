@@ -289,6 +289,15 @@ describe("AgentSession concurrent prompt guard", () => {
 		await firstPrompt.catch(() => {});
 
 		expect(sawSteeringMessage).toBe(true);
+		const injectedEntry = sessionManager
+			.getEntries()
+			.find(
+				(entry) =>
+					entry.type === "message" &&
+					entry.message.role === "user" &&
+					JSON.stringify(entry.message.content).includes("Steer from extension"),
+			);
+		expect(injectedEntry?.type === "message" ? injectedEntry.inputSource : undefined).toBe("extension");
 	});
 
 	it("should allow prompt() after previous completes", async () => {

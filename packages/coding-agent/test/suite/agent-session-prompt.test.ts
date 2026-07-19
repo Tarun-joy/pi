@@ -40,6 +40,25 @@ describe("AgentSession prompt characterization", () => {
 		expect(harness.getPendingResponseCount()).toBe(0);
 	});
 
+	it("persists interactive, RPC, and extension input provenance", async () => {
+		const harness = await createHarness();
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage("interactive response"),
+			fauxAssistantMessage("rpc response"),
+			fauxAssistantMessage("extension response"),
+		]);
+
+		await harness.session.prompt("typed locally");
+		await harness.session.prompt("sent over RPC", { source: "rpc" });
+		await harness.session.sendUserMessage("sent by extension");
+
+		const sources = harness.sessionManager.getEntries().flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "user" ? [entry.inputSource] : [],
+		);
+		expect(sources).toEqual(["interactive", "rpc", "extension"]);
+	});
+
 	it("handles a tool call turn and waits for the follow-up LLM response", async () => {
 		const toolRuns: string[] = [];
 		const echoTool: AgentTool = {

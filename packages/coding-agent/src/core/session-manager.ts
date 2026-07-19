@@ -50,9 +50,13 @@ export interface SessionEntryBase {
 	timestamp: string;
 }
 
+export type SessionMessageInputSource = "interactive" | "rpc" | "extension";
+
 export interface SessionMessageEntry extends SessionEntryBase {
 	type: "message";
 	message: AgentMessage;
+	/** Origin of a user message, used to keep automation out of composer history. */
+	inputSource?: SessionMessageInputSource;
 }
 
 export interface ThinkingLevelChangeEntry extends SessionEntryBase {
@@ -1050,13 +1054,17 @@ export class SessionManager {
 	 * so it is easier to find them.
 	 * These need to be appended via appendCompaction() and appendBranchSummary() methods.
 	 */
-	appendMessage(message: Message | CustomMessage | BashExecutionMessage): string {
+	appendMessage(
+		message: Message | CustomMessage | BashExecutionMessage,
+		inputSource?: SessionMessageInputSource,
+	): string {
 		const entry: SessionMessageEntry = {
 			type: "message",
 			id: generateId(this.byId),
 			parentId: this.leafId,
 			timestamp: new Date().toISOString(),
 			message,
+			...(message.role === "user" && inputSource ? { inputSource } : {}),
 		};
 		this._appendEntry(entry);
 		return entry.id;
